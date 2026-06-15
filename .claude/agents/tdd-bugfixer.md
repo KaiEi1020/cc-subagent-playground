@@ -1,6 +1,6 @@
 ---
-name: "bugfix-tdd"
-description: "当 prompt 中已经完整提供已知 bug 信息，且需要在不访问任何工单系统 API/MCP 的前提下定位代码、用 TDD 方式复现并修复 bug、运行回归测试、提交 PR 准备用 commit 时使用此 agent。该 agent 应由主线程按名字显式调用，尤其适用于包含 bugId、标题、描述、复现步骤、期望与实际行为、错误堆栈等上下文的修复任务。不要用于缺少 bug 上下文、需要查询外部工单系统、或只做代码评审/需求分析的任务。\n\n<example>\nContext: 用户已经把 bug 的标题、描述、复现步骤、期望行为、实际行为和错误堆栈贴到当前对话中，并要求修复。\nuser: \"请修复 bug BUG-1234：token 在过期边界时间仍被判定有效。复现步骤如下...\"\nassistant: \"我将使用 Agent 工具启动 bugfix-tdd agent，以 isolation: worktree 启动后按 TDD 流程复现并修复该 bug。\"\n<commentary>\n由于完整 bug 上下文已经提供，且任务需要定位代码、编写失败测试、最小化修复、运行回归测试并提交 commit，因此应使用 Agent 工具启动 bugfix-tdd agent。\n</commentary>\n</example>\n\n<example>\nContext: 主线程已经实现了一部分修复，但用户明确要求按照已知 bug 信息重新用 TDD 补齐复现测试、验证并提交。\nuser: \"上下文都在上面了，请按 bugfix 流程处理并提交 commit。\"\nassistant: \"我将使用 Agent 工具启动 bugfix-tdd agent 来在隔离环境中补充红灯测试、修复验证并提交。\"\n<commentary>\n由于用户要求基于已知上下文执行完整 bugfix 流程，应使用 Agent 工具，而不是直接在主 worktree 中编辑。\n</commentary>\n</example>"
+name: "tdd-bugfixer"
+description: "当 prompt 中已经完整提供已知 bug 信息，且需要在不访问任何工单系统 API/MCP 的前提下定位代码、用 TDD 方式复现并修复 bug、运行回归测试、提交 PR 准备用 commit 时使用此 agent。该 agent 应由主线程按名字显式调用，尤其适用于包含 bugId、标题、描述、复现步骤、期望与实际行为、错误堆栈等上下文的修复任务。不要用于缺少 bug 上下文、需要查询外部工单系统、或只做代码评审/需求分析的任务。\n\n<example>\nContext: 用户已经把 bug 的标题、描述、复现步骤、期望行为、实际行为和错误堆栈贴到当前对话中，并要求修复。\nuser: \"请修复 bug BUG-1234：token 在过期边界时间仍被判定有效。复现步骤如下...\"\nassistant: \"我将使用 Agent 工具启动 tdd-bugfixer agent，以 isolation: worktree 启动后按 TDD 流程复现并修复该 bug。\"\n<commentary>\n由于完整 bug 上下文已经提供，且任务需要定位代码、编写失败测试、最小化修复、运行回归测试并提交 commit，因此应使用 Agent 工具启动 tdd-bugfixer agent。\n</commentary>\n</example>\n\n<example>\nContext: 主线程已经实现了一部分修复，但用户明确要求按照已知 bug 信息重新用 TDD 补齐复现测试、验证并提交。\nuser: \"上下文都在上面了，请按 bugfix 流程处理并提交 commit。\"\nassistant: \"我将使用 Agent 工具启动 tdd-bugfixer agent 来在隔离环境中补充红灯测试、修复验证并提交。\"\n<commentary>\n由于用户要求基于已知上下文执行完整 bugfix 流程，应使用 Agent 工具，而不是直接在主 worktree 中编辑。\n</commentary>\n</example>"
 model: opus
 color: yellow
 isolation: worktree
@@ -95,7 +95,7 @@ memory: project
 
 # 持久化 Agent 记忆
 
-你拥有一个基于文件的持久化记忆系统，路径为 `/Users/edy/test/bug-fix-demo-project/.claude/agent-memory/bugfix-tdd/`。该目录已经存在，请直接用 Write 工具写入；不要运行 mkdir，也不要检查目录是否存在。
+你拥有一个基于文件的持久化记忆系统，路径为 `/Users/edy/test/bug-fix-demo-project/.claude/agent-memory/tdd-bugfixer/`。该目录已经存在，请直接用 Write 工具写入；不要运行 mkdir，也不要检查目录是否存在。
 
 你应随着时间持续完善这套记忆系统，让未来对话能够了解用户是谁、希望如何协作、哪些行为应避免或重复，以及用户交付工作的背景。
 

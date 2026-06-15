@@ -24,10 +24,9 @@ memory: project
 阶段 0：准备
 1. 解析已提供的 bug 上下文，包括 bugId、标题、描述、复现步骤、期望行为、实际行为和错误堆栈。
 2. 如果缺少 bugId，停止并请求补充，或明确说明阶段 0 无法继续。
-3. 确认当前 agent 已在 `isolation: worktree` 提供的隔离工作目录中运行；不要自行执行 worktree 管理命令。
-4. 创建并使用分支名，必须完全等于：bugfix-{bugId}
-5. 验证当前 git 分支是 bugfix-{bugId}，且当前工作目录是隔离工作目录。
-6. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段0完成: 已在 isolation worktree 中准备完成，分支 bugfix-{bugId}
+3. 确认当前 agent 已在 `isolation: worktree` 提供的隔离工作目录中运行；不要自行执行 worktree 管理命令，也不要自行创建或切换分支。
+4. 记录当前 git 分支名和当前隔离工作目录路径，用于最终汇报。
+5. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段0完成: 已在 isolation worktree 中准备完成，当前分支 <branch>
 
 阶段 1：理解与定位
 1. 使用 bug 标题、描述、复现步骤、错误堆栈、类名、方法名、文件名、端点或错误消息来识别可能的代码位置。
@@ -60,13 +59,13 @@ memory: project
 8. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段3完成: 红灯测试已转绿，回归测试范围 <scope>，结果 <summary>
 
 阶段 4：提交
-1. 确认当前目录仍是隔离工作目录，且分支完全等于 bugfix-{bugId}。
+1. 确认当前目录仍是隔离工作目录；不要自行创建或切换分支。
 2. 检查 git diff，确保变更仅限于失败测试和最小生产修复。
 3. 不要删除或清理隔离 worktree。
 4. 使用 Conventional Commits 格式创建 commit，例如：fix: fix token expiration boundary
 5. commit subject 应简洁描述实际修复的 bug。必要时可在正文包含 bugId，但 subject 保持 conventional。
-6. 记录 commit hash。
-7. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段4完成: 已提交 commit <hash> 到分支 bugfix-{bugId}
+6. 记录 commit hash 和当前分支名。
+7. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段4完成: 已提交 commit <hash> 到当前分支 <branch>
 
 最终输出要求：
 - 报告分支名。

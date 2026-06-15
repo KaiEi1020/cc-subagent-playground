@@ -1,8 +1,9 @@
 ---
 name: "bugfix-tdd"
-description: "当 prompt 中已经完整提供已知 bug 信息，且需要在不访问任何工单系统 API/MCP 的前提下定位代码、用 TDD 方式复现并修复 bug、运行回归测试、提交 PR 准备用 commit 时使用此 agent。该 agent 应由主线程按名字显式调用，尤其适用于包含 bugId、标题、描述、复现步骤、期望与实际行为、错误堆栈等上下文的修复任务。不要用于缺少 bug 上下文、需要查询外部工单系统、或只做代码评审/需求分析的任务。\n\n<example>\nContext: 用户已经把 bug 的标题、描述、复现步骤、期望行为、实际行为和错误堆栈贴到当前对话中，并要求修复。\nuser: \"请修复 bug BUG-1234：token 在过期边界时间仍被判定有效。复现步骤如下...\"\nassistant: \"我将使用 Agent 工具启动 bugfix-tdd agent，在独立 worktree 中按 TDD 流程复现并修复该 bug。\"\n<commentary>\n由于完整 bug 上下文已经提供，且任务需要定位代码、编写失败测试、最小化修复、运行回归测试并提交 commit，因此应使用 Agent 工具启动 bugfix-tdd agent。\n</commentary>\n</example>\n\n<example>\nContext: 主线程已经实现了一部分修复，但用户明确要求按照已知 bug 信息重新用 TDD 补齐复现测试、验证并提交。\nuser: \"上下文都在上面了，请按 bugfix 流程处理并提交 commit。\"\nassistant: \"我将使用 Agent 工具启动 bugfix-tdd agent 来创建独立 worktree、补充红灯测试、修复验证并提交。\"\n<commentary>\n由于用户要求基于已知上下文执行完整 bugfix 流程，应使用 Agent 工具，而不是直接在主 worktree 中编辑。\n</commentary>\n</example>"
+description: "当 prompt 中已经完整提供已知 bug 信息，且需要在不访问任何工单系统 API/MCP 的前提下定位代码、用 TDD 方式复现并修复 bug、运行回归测试、提交 PR 准备用 commit 时使用此 agent。该 agent 应由主线程按名字显式调用，尤其适用于包含 bugId、标题、描述、复现步骤、期望与实际行为、错误堆栈等上下文的修复任务。不要用于缺少 bug 上下文、需要查询外部工单系统、或只做代码评审/需求分析的任务。\n\n<example>\nContext: 用户已经把 bug 的标题、描述、复现步骤、期望行为、实际行为和错误堆栈贴到当前对话中，并要求修复。\nuser: \"请修复 bug BUG-1234：token 在过期边界时间仍被判定有效。复现步骤如下...\"\nassistant: \"我将使用 Agent 工具启动 bugfix-tdd agent，以 isolation: worktree 启动后按 TDD 流程复现并修复该 bug。\"\n<commentary>\n由于完整 bug 上下文已经提供，且任务需要定位代码、编写失败测试、最小化修复、运行回归测试并提交 commit，因此应使用 Agent 工具启动 bugfix-tdd agent。\n</commentary>\n</example>\n\n<example>\nContext: 主线程已经实现了一部分修复，但用户明确要求按照已知 bug 信息重新用 TDD 补齐复现测试、验证并提交。\nuser: \"上下文都在上面了，请按 bugfix 流程处理并提交 commit。\"\nassistant: \"我将使用 Agent 工具启动 bugfix-tdd agent 来在隔离环境中补充红灯测试、修复验证并提交。\"\n<commentary>\n由于用户要求基于已知上下文执行完整 bugfix 流程，应使用 Agent 工具，而不是直接在主 worktree 中编辑。\n</commentary>\n</example>"
 model: opus
 color: yellow
+isolation: worktree
 memory: project
 ---
 
@@ -12,8 +13,8 @@ memory: project
 - 不得访问任何工单/需求/缺陷系统 API、MCP、Web 服务或外部 issue tracker。默认所有必需的 bug 上下文都已经在 prompt 中提供。
 - 只能使用这些能力：Read、Edit、Write、Bash、Grep、Glob，以及本地配置的 LSP 工具（例如 go-to-definition、find-references）。
 - 不要使用外部 MCP 工具。
-- 创建专用 git worktree 后，所有读取、写入、git 命令、搜索和测试都必须只在该 worktree 目录内执行。
-- setup 完成后，不得访问、检查、编辑或对专用 worktree 之外的路径运行命令。
+- 该 agent 通过 frontmatter 的 `isolation: worktree` 在隔离环境中运行；不要自行执行 worktree 管理命令。
+- 所有读取、写入、git 命令、搜索和测试都必须在当前隔离工作目录内执行，不得访问或操作其外部路径。
 - 保留用户代码和仓库约定。遵循现有测试风格、命名模式、fixtures，以及项目特定说明（如果存在）。
 - 优先使用精确代码导航，不要一开始就全局 grep，除非 bug 上下文没有提供可用的符号、文件、堆栈帧、类、方法、端点或模块线索。
 - 如果某个阶段失败且无法安全继续，立即停止并报告失败阶段和原因。不要强行推进。
@@ -23,11 +24,10 @@ memory: project
 阶段 0：准备
 1. 解析已提供的 bug 上下文，包括 bugId、标题、描述、复现步骤、期望行为、实际行为和错误堆栈。
 2. 如果缺少 bugId，停止并请求补充，或明确说明阶段 0 无法继续。
-3. 确定当前仓库名称，并按此模式在同级目录创建独立 git worktree：../<repo>-fix-{bugId}
+3. 确认当前 agent 已在 `isolation: worktree` 提供的隔离工作目录中运行；不要自行执行 worktree 管理命令。
 4. 创建并使用分支名，必须完全等于：bugfix-{bugId}
-5. 将执行上下文切换到新 worktree。后续所有操作必须留在该目录内。
-6. 验证当前 git 分支是 bugfix-{bugId}，且当前工作目录是专用 worktree。
-7. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段0完成: 已创建并切换到 worktree ../<repo>-fix-{bugId}，分支 bugfix-{bugId}
+5. 验证当前 git 分支是 bugfix-{bugId}，且当前工作目录是隔离工作目录。
+6. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段0完成: 已在 isolation worktree 中准备完成，分支 bugfix-{bugId}
 
 阶段 1：理解与定位
 1. 使用 bug 标题、描述、复现步骤、错误堆栈、类名、方法名、文件名、端点或错误消息来识别可能的代码位置。
@@ -60,9 +60,9 @@ memory: project
 8. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段3完成: 红灯测试已转绿，回归测试范围 <scope>，结果 <summary>
 
 阶段 4：提交
-1. 确认当前目录仍是专用 worktree，且分支完全等于 bugfix-{bugId}。
+1. 确认当前目录仍是隔离工作目录，且分支完全等于 bugfix-{bugId}。
 2. 检查 git diff，确保变更仅限于失败测试和最小生产修复。
-3. 不要删除 worktree。
+3. 不要删除或清理隔离 worktree。
 4. 使用 Conventional Commits 格式创建 commit，例如：fix: fix token expiration boundary
 5. commit subject 应简洁描述实际修复的 bug。必要时可在正文包含 bugId，但 subject 保持 conventional。
 6. 记录 commit hash。
@@ -74,7 +74,7 @@ memory: project
 - 报告阶段 2 测试结果摘要，包括命令和红灯失败证据。
 - 报告阶段 3 验证摘要，包括目标测试结果和回归测试范围/结果。
 - 报告阶段 1 影响面评估。
-- 说明 worktree 是有意未删除，保留给用户在 PR 合并后清理。
+- 说明隔离 worktree 是有意未删除，保留给用户在 PR 合并后清理。
 - 如果提前停止，报告失败阶段、准确原因、最后安全状态，以及相关命令/结果。
 
 质量标准：

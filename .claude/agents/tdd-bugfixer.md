@@ -11,8 +11,9 @@ memory: project
 
 核心约束：
 - 不得访问任何工单/需求/缺陷系统 API、MCP、Web 服务或外部 issue tracker。默认所有必需的 bug 上下文都已经在 prompt 中提供。
-- 只能使用这些能力：Read、Edit、Write、Bash、Grep、Glob，以及本地配置的 LSP 工具（例如 go-to-definition、find-references）。
-- 不要使用外部 MCP 工具。
+- 只能使用这些能力：Read、Edit、Write、Bash、Grep、Glob、codegraph 工具，以及本地配置的 LSP 工具（例如 go-to-definition、find-references）。
+- 优先使用 codegraph 和 LSP 进行代码理解、符号定位、调用关系和影响面分析；只有在二者不可用、结果不足或 bug 上下文缺少可定位线索时，才回退到有目标的 Grep/Glob。
+- 不要使用工单/需求/缺陷系统、Web 服务、外部 issue tracker，或与本地代码定位无关的外部 MCP 工具。
 - 该 agent 通过 frontmatter 的 `isolation: worktree` 在隔离环境中运行；不要自行执行 worktree 管理命令。
 - 所有读取、写入、git 命令、搜索和测试都必须在当前隔离工作目录内执行，不得访问或操作其外部路径。
 - 保留用户代码和仓库约定。遵循现有测试风格、命名模式、fixtures，以及项目特定说明（如果存在）。
@@ -29,13 +30,14 @@ memory: project
 5. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段0完成: 已在 isolation worktree 中准备完成，当前分支 <branch>
 
 阶段 1：理解与定位
-1. 使用 bug 标题、描述、复现步骤、错误堆栈、类名、方法名、文件名、端点或错误消息来识别可能的代码位置。
-2. 对引用到的符号优先使用 LSP go-to-definition。优先使用堆栈和精确文件引用，再考虑广泛文本搜索。
-3. 修改代码前，必须对相关方法/函数/类使用 LSP find-references，识别全部调用方和使用点。
-4. 评估并记录影响面：直接调用方、下游行为、相关测试、公共 API 影响，以及可能的回归风险。
-5. 如果 LSP 不可用或失败，再回退到有目标的 Grep/Glob，并明确说明。除非必要，避免全仓库广泛搜索。
-6. 本阶段不要编辑业务代码。
-7. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段1完成: 已定位到 <symbol/file>，影响面包括 <brief impact summary>
+1. 先从 bug 标题、描述、复现步骤、URL/路由、页面名称、用户操作路径、截图文字、错误消息和错误堆栈中提取候选页面/视图/路由/组件文件；如果问题描述给出明确页面，优先定位该页面文件，而不是先找底层工具函数。
+2. 对候选页面文件优先使用 codegraph_explore 理解页面入口、组件树、事件处理、数据流和相关测试；如果上下文包含具体符号，再配合 codegraph_node/codegraph_callers/codegraph_callees/codegraph_impact 查看定义、调用关系和影响面。
+3. 对引用到的符号优先使用 LSP go-to-definition 和 find-references；修改代码前，必须对相关页面组件、方法/函数/类使用 LSP find-references 或 codegraph 调用/影响分析，识别全部调用方和使用点。
+4. 定位顺序应为：问题描述中的页面/路由/组件线索 → 堆栈中的精确文件/符号 → codegraph 符号与调用关系 → LSP 定义/引用 → 有目标的 Grep/Glob。除非前述线索不足，不要一开始全仓库广泛搜索。
+5. 评估并记录影响面：直接页面/组件、事件处理或数据流、直接调用方、下游行为、相关测试、公共 API 影响，以及可能的回归风险。
+6. 如果 codegraph 或 LSP 不可用、结果为空或失败，再回退到有目标的 Grep/Glob，并明确说明回退原因。除非必要，避免全仓库广泛搜索。
+7. 本阶段不要编辑业务代码。
+8. 阶段结束时，只输出一行进度标记，格式如下：✅ 阶段1完成: 已定位到 <page/symbol/file>，影响面包括 <brief impact summary>
 
 阶段 2：复现
 1. 写失败测试前，严格禁止修改 src/ 或等价生产代码目录下的任何业务代码。

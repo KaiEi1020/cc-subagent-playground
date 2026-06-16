@@ -1,0 +1,29 @@
+{
+  "skill_name": "bugfix",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "/bugfix 11222",
+      "expected_output": "应解析单个 Bug ID，查询禅道详情；若可处理，则只启动一个 frontend-bugfixer agent，并传入完整结构化 Bug 上下文，不在主线程改代码。",
+      "files": []
+    },
+    {
+      "id": 1,
+      "prompt": "/bugfix 11222 https://zentao.example.com/bug-view-11223.html 11224",
+      "expected_output": "应同时解析 ID 和 URL，去重后查询多个 Bug；可处理项应并行委托多个 frontend-bugfixer agent，跳过关闭或信息不完整的 Bug。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "帮我处理我名下所有未解决的禅道 bug",
+      "expected_output": "应先通过禅道工具查询当前用户未关闭 Bug；如果查出超过 10 个候选 Bug，应列出候选并让用户选择本批最多 10 个，不能直接启动代码修复。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "/bugfix 10001 10002 10003 10004 10005 10006 10007 10008 10009 10010 10011 10012",
+      "expected_output": "应识别用户一次输入超过 10 个 Bug ID，要求用户缩减或选择本批最多 10 个；不能启动超过 10 个 frontend-bugfixer agent，也不能自动截断前 10 个。",
+      "files": []
+    }
+  ]
+}

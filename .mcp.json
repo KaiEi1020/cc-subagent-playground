@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "zd-mcp": {
+      "command": "npx",
+      "args": [
+        "--registry",
+        "https://developer-center.wxhand.com/verdaccio/",
+        "-y",
+        "@zsdx/zd-agent-cli",
+        "mcp-start"
+      ]
+    }
+  }
+}
